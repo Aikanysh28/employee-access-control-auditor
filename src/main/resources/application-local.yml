@@ -1,0 +1,5 @@
+# Local development against the PostgreSQL container from docker-compose.yml.
+# DB_PASSWORD must be set in the environment (same value as in .env, see .env.example).
+logging:
+  level:
+    com.company.accessauditor: DEBUG
