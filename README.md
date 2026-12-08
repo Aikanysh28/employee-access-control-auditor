@@ -19,6 +19,7 @@ Stack: Java 21, Spring Boot 3.5, PostgreSQL 17, Flyway, Maven Wrapper.
    ```
 3. Start the application with the same password in the environment:
    ```
+   cd backend
    DB_PASSWORD=<password> ./mvnw spring-boot:run
    ```
 
@@ -31,6 +32,8 @@ Stack: Java 21, Spring Boot 3.5, PostgreSQL 17, Flyway, Maven Wrapper.
 | `DB_PASSWORD` | none, required | Database password |
 
 ## Tests
+
+Run from `backend/`:
 
 - Unit tests: `./mvnw test`
 - Unit and integration tests (Docker must be running): `./mvnw verify`
