@@ -17,8 +17,10 @@ import com.company.accessauditor.employee.repository.EmployeeRepository;
 import com.company.accessauditor.employee.repository.EmployeeSpecifications;
 import com.company.accessauditor.user.service.UserService;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class EmployeeService {
 
     public static final String RESOURCE_NAME = "Employee";
+    /** Cursor of {@link #findBatchAfter(UUID, int)} that starts from the first employee. */
+    public static final UUID FIRST_BATCH = new UUID(0L, 0L);
 
     private final EmployeeRepository employeeRepository;
     private final DepartmentService departmentService;
@@ -145,6 +149,23 @@ public class EmployeeService {
     public Employee getEntity(UUID id) {
         return employeeRepository.findWithDepartmentById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE_NAME, id));
+    }
+
+    /**
+     * The next batch of employees of any status with their departments, in id order.
+     *
+     * @param afterId the last id of the previous batch, or {@link #FIRST_BATCH} to start
+     */
+    @Transactional(readOnly = true)
+    public List<Employee> findBatchAfter(UUID afterId, int batchSize) {
+        return employeeRepository.findByIdGreaterThanOrderByIdAsc(afterId, Limit.of(batchSize));
+    }
+
+    /**
+     * A reference for associations, without loading the employee. The id must exist.
+     */
+    public Employee getReference(UUID id) {
+        return employeeRepository.getReferenceById(id);
     }
 
     @Transactional(readOnly = true)

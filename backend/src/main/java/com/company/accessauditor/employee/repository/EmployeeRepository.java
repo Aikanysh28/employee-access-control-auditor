@@ -2,8 +2,10 @@ package com.company.accessauditor.employee.repository;
 
 import com.company.accessauditor.common.domain.EntityStatus;
 import com.company.accessauditor.employee.entity.Employee;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -36,4 +38,10 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID>, JpaSp
     @Override
     @EntityGraph(attributePaths = "department")
     Page<Employee> findAll(Specification<Employee> specification, Pageable pageable);
+
+    /**
+     * Keyset pagination in id order: stable while rows are added during a long-running read.
+     */
+    @EntityGraph(attributePaths = "department")
+    List<Employee> findByIdGreaterThanOrderByIdAsc(UUID id, Limit limit);
 }
