@@ -13,6 +13,20 @@ specification leaves the technical details open. Sections refer to the specifica
 - Application login never changes `employees.last_login_at`. That field describes the employee's
   corporate systems and is changed only through `PATCH /employees/{id}/last-login`.
 
+## Authorization matrix (section 3)
+
+System roles are loaded from the database on every request, so a role change applies to tokens
+that were already issued.
+
+| Area | ADMIN | AUDITOR | VIEWER |
+|---|---|---|---|
+| Application users (`/users`) | manage | none | none |
+| Employees: list, details, assignments, effective permissions | read | read | read |
+| Employees: create, update, status, last login, link user | write | none | none |
+| Employee audit history, audit log (`/audit-logs`) | read | read | none |
+| Departments, permissions, business roles, policies, SoD rules | read, write | read | none |
+| Assign and revoke access | write | none | none |
+
 ## Access assignments (section 4, module 7)
 
 - Assignment statuses: `ACTIVE`, `REVOKED`, `EXPIRED`. Rows are never deleted.
@@ -21,6 +35,8 @@ specification leaves the technical details open. Sections refer to the specifica
   of the role must also be `ACTIVE`.
 - Only one `ACTIVE` assignment of the same role or permission per employee is allowed. A partial
   unique index enforces this even under concurrent requests.
+- Access can only be assigned to an `ACTIVE` employee, and only an `ACTIVE` role or permission can
+  be assigned (422 otherwise).
 - If an employee still has an assignment that is marked `ACTIVE` but whose expiry date has passed,
   a new assignment of the same role or permission first moves the old one to `EXPIRED`. This keeps
   the old record in history and does not count as a duplicate active assignment.
@@ -29,7 +45,10 @@ specification leaves the technical details open. Sections refer to the specifica
 
 - `EffectivePermissionsService` is the only place that calculates effective permissions. It runs
   one SQL query that unions role-based and direct assignments for one or many employees.
-- A permission granted by several sources appears once, with every source listed.
+- A permission granted by several sources appears once, with every source listed in `sources`
+  (role sources first, then the direct one).
+- A permission's `name` cannot change after creation, because policies, SoD rules and violation
+  fingerprints refer to it.
 
 ## Access policies (section 6)
 
