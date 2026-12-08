@@ -1,6 +1,6 @@
 # Employee Access Control Auditor — анализ ТЗ и план реализации
 
-Дата: 2026-12-08. Статус: черновик, ожидает ответов на вопросы из раздела 8.
+Дата: 2026-12-08. Статус: согласовано, ТЗ обновлено с ответами на вопросы (раздел 8).
 
 ## 1. Исходное состояние
 
@@ -101,24 +101,27 @@ audit_logs (actor → users, target_type + target_id без FK)
 5. **Reports**: summary, отчёты, CSV; scheduled audit.
 6. **Finish**: Swagger, Dockerfile приложения, GitHub Actions, README и docs/.
 
-Frontend делается после backend (см. вопрос 5).
+Frontend (React + TypeScript + Vite) — фаза 7, после backend.
 
-## 8. Вопросы по ТЗ
+## 8. Ответы на вопросы
 
-См. сообщение в чате; ответы будут перенесены сюда.
+Вопросы закрыты обновлённой версией ТЗ (2026-12-08):
 
-1. Связь `users` и `employees`.
-2. Что такое `access_policies` (Rule 1) и чем она отличается от `department_policies` (Rule 5); что делать, если политики нет.
-3. Тест «Expired permission is used for authorization → Access denied».
-4. FALSE_POSITIVE при повторном аудите.
-5. Frontend: стек и когда.
-6. Удалённый GitHub-репозиторий.
+1. `users` и `employees` разделены, связь необязательная один-к-одному через `employees.user_id`. Вход запрещён, если пользователь или связанный сотрудник INACTIVE; статус проверяется по БД на каждом защищённом запросе. Логин в приложение не меняет `lastLoginAt`.
+2. Политики двух типов в одной таблице `access_policies` (`JOB_TITLE`, `DEPARTMENT`) со связкой `policy_permissions`. Нет политики — статус `NO_POLICY_CONFIGURED`, не нарушение.
+3. Права сотрудников не авторизуют доступ к API; проверяется исключение просроченных и отозванных назначений из эффективных прав.
+4. FALSE_POSITIVE подавляет повторное обнаружение, пока причина не исчезнет; после исчезновения и повторного появления создаётся новая запись.
+5. Frontend: React + TypeScript + Vite, фаза 7, после backend.
+6. Публичный репозиторий в аккаунте GitHub Aikanysh28.
+
+Технические решения по этим правилам описаны в [business-rules.md](business-rules.md).
 
 ## 9. Принятые допущения (не меняют бизнес-смысл, можно оспорить)
 
 - Inactive Accounts проверяет только ACTIVE сотрудников. Сотрудник без `lastLoginAt` считается нарушением, если `hiredAt` старше порога; описание нарушения отличается («never logged in»).
-- Severity по умолчанию: SoD — из правила; Excessive Privileges — HIGH; Expired Access — MEDIUM; Inactive Account — MEDIUM.
+- Правила по правам (Excessive, Expired, SoD, Department) проверяют всех сотрудников, включая INACTIVE: оставшийся доступ у уволенного сотрудника тоже риск.
+- Severity по умолчанию: SoD — из правила; Excessive Privileges — HIGH; Unauthorized Department Access — HIGH; Expired Access — MEDIUM; Inactive Account — MEDIUM.
 - Expired Access: аудит только фиксирует нарушение, статус назначения автоматически не меняется. Для расчёта прав просроченное назначение уже не действует.
 - Отдел с ACTIVE сотрудниками деактивировать нельзя (409).
-- Физическое удаление через API не реализуется (ТЗ требует сохранять историю; удалять нечего без истории только у новых записей — YAGNI).
+- Физическое удаление через API не реализуется: ТЗ требует сохранять историю.
 - Telegram, Redis, распределённые блокировки — не в MVP.
