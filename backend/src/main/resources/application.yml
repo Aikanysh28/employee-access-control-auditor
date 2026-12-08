@@ -15,6 +15,8 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+          # Sends inserts of many new rows (for example, violations of an audit) in JDBC batches.
+          batch_size: 50
         # Loads lazy collections of several entities in one query instead of one query per entity.
         default_batch_fetch_size: 50
   flyway:
@@ -24,6 +26,14 @@ spring:
       pageable:
         default-page-size: 20
         max-page-size: 100
+
+audit:
+  # Employees evaluated and recorded per transaction.
+  batch-size: ${AUDIT_BATCH_SIZE:200}
+  inactive-account:
+    enabled: ${AUDIT_INACTIVE_ACCOUNT_ENABLED:true}
+    # No corporate login for longer than this many days is a violation.
+    inactive-days: ${AUDIT_INACTIVE_DAYS:90}
 
 server:
   error:
