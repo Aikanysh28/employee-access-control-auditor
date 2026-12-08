@@ -1,5 +1,9 @@
 # Local development against the PostgreSQL container from docker-compose.yml.
-# DB_PASSWORD must be set in the environment (same value as in .env, see .env.example).
+# DB_PASSWORD and JWT_SECRET must be set in the environment (see .env.example).
+security:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
 logging:
   level:
     com.company.accessauditor: DEBUG

@@ -1,0 +1,7 @@
+# Integration tests. The datasource comes from Testcontainers; these values are used only in tests.
+security:
+  jwt:
+    secret: dGVzdC1vbmx5LWp3dC1zaWduaW5nLWtleS0zMi1ieXRlcyE=
+  bootstrap-admin:
+    email: bootstrap-admin@test.local
+    password: Bootstrap-Admin-Password-1
