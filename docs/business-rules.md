@@ -26,6 +26,9 @@ that were already issued.
 | Employee audit history, audit log (`/audit-logs`) | read | read | none |
 | Departments, permissions, business roles, policies, SoD rules | read, write | read | none |
 | Assign and revoke access | write | none | none |
+| Start an audit (`POST /audits`) | yes | yes | no |
+| Audit run history, violations, their comments and status history | read | read | read |
+| Change violation status, comment on violations | yes | yes | no |
 
 ## Access assignments (section 4, module 7)
 
@@ -73,16 +76,57 @@ that were already issued.
   appears again later, a new record is created.
 - A partial unique index allows only one "live" record per fingerprint (`OPEN`, `IN_PROGRESS`, or
   `FALSE_POSITIVE` with a condition that has not cleared).
+- Status transitions by users: `OPEN` and `IN_PROGRESS` can change to each other and to `RESOLVED`
+  or `FALSE_POSITIVE`. `RESOLVED` and `FALSE_POSITIVE` are final (422 on any further change);
+  they record `resolved_at` and `resolved_by`. A status change may carry a comment.
+- Every status change is written to `violation_status_history`; the creation by the audit engine
+  is the first entry, with an empty `changed_by`. Resolving writes the audit log action
+  `VIOLATION_RESOLVED`, other changes `VIOLATION_STATUS_CHANGED`, comments `VIOLATION_COMMENTED`.
+- Severity and description are fixed when a violation is created. A repeated detection only
+  updates `last_detected_at`, `last_audit_run_id` and clears `condition_cleared_at`, with a bulk
+  update that never conflicts with a user changing the status at the same time.
+- `condition_cleared_at` is also set on `OPEN` and `IN_PROGRESS` violations that a completed audit
+  no longer detects. They stay open until a user decides, and the field tells the reviewer that the
+  cause seems to be gone. A false positive marked after the audit started is not cleared by it.
+
+### Rules and severities
+
+| Rule id | Type | Severity | Finds |
+|---|---|---|---|
+| `EXCESSIVE_PRIVILEGES` | `EXCESSIVE_PRIVILEGES` | HIGH | each effective permission not allowed by the job title policy |
+| `UNAUTHORIZED_DEPARTMENT_ACCESS` | `UNAUTHORIZED_DEPARTMENT_ACCESS` | HIGH | each effective permission not allowed by the department policy |
+| `SOD:<rule id>` | `SOD_CONFLICT` | from the SoD rule | an employee holding every permission of an active SoD rule |
+| `EXPIRED_ACCESS` | `EXPIRED_ACCESS` | MEDIUM | each assignment past `expires_at` but still `ACTIVE` (the audit does not change it) |
+| `INACTIVE_ACCOUNT` | `INACTIVE_ACCOUNT` | MEDIUM | an `ACTIVE` employee whose last corporate login is older than `audit.inactive-account.inactive-days` (90) |
+| `INACTIVE_ACCOUNT_NEVER_LOGGED_IN` | `INACTIVE_ACCOUNT` | MEDIUM | an `ACTIVE` employee who never logged in and was hired more than that many days ago |
+
+- Permission rules check employees of every status: a deactivated employee who still holds access
+  is a finding. The inactivity rule checks only `ACTIVE` employees, so deactivated employees are
+  not reported again.
+- Without an applicable policy the policy rules report nothing for that employee; the run counts
+  `NO_POLICY_CONFIGURED` instead, for `ACTIVE` employees only.
+- `audit.inactive-account.enabled: false` turns the inactivity rule off.
+- The privilege escalation rule (advanced) is not part of this phase.
 
 ## Audit execution (section 10)
 
 - A partial unique index on `audit_runs` allows only one `RUNNING` audit. A second start request
   returns 409 Conflict. This works across application instances because it is enforced by the
   database.
-- Concurrent access changes: the audit evaluates each page of employees in its own read
-  transaction, with the audit start time as the reference time for expiry checks. Changes made
-  while an audit is running are picked up by the next audit. Violation detection and recording
-  for one employee is atomic.
+- `POST /audits` registers a `RUNNING` run and answers 202 with `{auditId, status, startedAt}`. The
+  audit runs in the background after that transaction commits; `GET /audits/{id}` shows the result.
+- Concurrent access changes: the audit evaluates batches of employees (`audit.batch-size`, 200) in
+  id order, each batch in its own transaction, with the audit start time as the reference time for
+  expiry and inactivity checks. Policies and SoD rules are read once at the start. Changes made
+  while an audit is running are picked up by the next audit. Detection and recording of one batch
+  is atomic.
+- A failed audit is marked `FAILED` with a short error message; details are only in the
+  application log. Batches recorded before the failure stay recorded, and conditions are not
+  marked as cleared, because only a completed audit has seen every employee.
+- On startup, runs still `RUNNING` (the application stopped during an audit) are marked `FAILED`.
+  This assumes one application instance.
+- `total_violations` of a run counts new and repeated detections, without suppressed false
+  positives.
 
 ## Audit log (section 9)
 
